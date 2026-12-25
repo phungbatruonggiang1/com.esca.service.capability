@@ -390,9 +390,27 @@ void CapabilityManager::register_object()
         .forInterface(kInterface);
 }
 
+void CapabilityManager::level_changed(uint32_t level)
+{
+    const json load = { { "accepts_offload", level < 2 }, { "level", level } };
+    commit_local([&](DeviceManifest &m) {
+        if (m.doc()["sections"].contains("load") && m.doc()["sections"]["load"] == load)
+            return false;
+        m.set_section("load", load);
+        return true;
+    });
+}
+
 void CapabilityManager::start()
 {
     register_object();
+    guard_ = sdbus::createProxy(connection_, sdbus::ServiceName { "vn.sparc.esca.Guard1" }, sdbus::ObjectPath { "/vn/sparc/esca/Guard1" });
+    guard_->uponSignal("LevelChanged").onInterface("vn.sparc.esca.Guard1")
+        .call([this](uint32_t level, uint32_t, const std::vector<std::string> &) { level_changed(level); });
+    guard_->callMethodAsync("GetLevel").onInterface("vn.sparc.esca.Guard1")
+        .uponReplyInvoke([this](std::optional<sdbus::Error> e, uint32_t level, std::vector<std::string>) {
+            level_changed(e ? 0 : level);
+        });
     persist(devices_.local());
 
     connections_ = std::make_unique<ConnectionManager>(

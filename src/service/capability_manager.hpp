@@ -77,6 +77,10 @@ private:
     std::unique_ptr<ConnectionManager> connections_;
     std::unique_ptr<DiscoveryManager> discovery_;
     std::unique_ptr<NetworkMonitor> network_;
+    /// The protection level decides whether this device takes offloaded
+    /// work (SDD-42 FR06): the "load" section of the manifest.
+    std::unique_ptr<sdbus::IProxy> guard_;
+    void level_changed(uint32_t level);
 
     std::mutex mutex_; ///< guards everything below
     std::condition_variable wake_;
